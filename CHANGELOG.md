@@ -15,6 +15,10 @@ version it names — [docs/RELEASING.md](docs/RELEASING.md).
 
 - **A poll can wait for the end of the turn.** `codex_check(action="poll", until="turn_end")` sleeps through activity lines and warnings and answers when the turn ends or an action arrives, so a caller that reports the result rather than the progress makes one call instead of a loop. Without `waitMs` it holds for as long as the MCP client tolerates. `until="change"`, the default, is the wait every poll had.
 
+### Changed
+
+- **The server speaks MCP revision 2026-07-28, and still the ones before it.** It runs on `@modelcontextprotocol/server` 2.x and serves stdio through that SDK's entry point, which picks the revision from the client's first message. The tools, their schemas and their answers are the ones a client had; the schemas name JSON Schema 2020-12 as their dialect. The `server_stopping` log notification is gone: the server never declared the logging capability, so the SDK dropped it every time.
+
 ## [3.1.0] - 2026-09-03
 
 ### Changed

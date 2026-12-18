@@ -2,7 +2,7 @@
  * MCP server definition — one server with its five tools, its resources and the
  * session manager they all drive.
  */
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import { registerResources } from "../resources/index.js";
 import { SessionManager, type SessionManagerOptions } from "../session/manager/session-manager.js";
 import { PollWindow } from "../utils/poll-window.js";
@@ -13,9 +13,15 @@ import type { ToolContext } from "./tool-context.js";
 declare const __PKG_VERSION__: string;
 const SERVER_VERSION = typeof __PKG_VERSION__ !== "undefined" ? __PKG_VERSION__ : "0.0.0-dev";
 
+/** What outlives any one protocol instance: the sessions, and the way to serve them. */
 export interface ServerContext {
-  server: McpServer;
   sessionManager: SessionManager;
+  /**
+   * Build a protocol instance over those sessions. The stdio entry asks for a
+   * second one when a client probes for the newer revision and then falls back,
+   * so closing an instance leaves the sessions running.
+   */
+  buildServer: () => McpServer;
 }
 
 export function createServer(serverCwd: string, options?: SessionManagerOptions): ServerContext {
@@ -31,28 +37,20 @@ export function createServer(serverCwd: string, options?: SessionManagerOptions)
     `[codex-mcp] long poll: up to ${budget.budgetMs}ms per call (client ceiling: ${budget.ceilingMs ?? "none declared"}, source: ${budget.source})`
   );
 
-  const server = new McpServer({
-    name: "codex-mcp",
-    version: SERVER_VERSION,
-  });
+  const buildServer = (): McpServer => {
+    const server = new McpServer({ name: "codex-mcp", version: SERVER_VERSION });
 
-  registerResources(server, {
-    version: SERVER_VERSION,
-    sessionManager,
-    sessionDefaults,
-    diskPersistence: options?.persistence !== undefined,
-  });
+    registerResources(server, {
+      version: SERVER_VERSION,
+      sessionManager,
+      sessionDefaults,
+      diskPersistence: options?.persistence !== undefined,
+    });
 
-  const ctx: ToolContext = { server, sessionManager, serverCwd, sessionDefaults, pollWindow };
-  registerTools(ctx);
-
-  // The sessions belong to this connection: closing the server takes down the
-  // app-server children they hold rather than leaving them to the reaper.
-  const originalClose = server.close.bind(server);
-  server.close = async () => {
-    sessionManager.destroy();
-    await originalClose();
+    const ctx: ToolContext = { server, sessionManager, serverCwd, sessionDefaults, pollWindow };
+    registerTools(ctx);
+    return server;
   };
 
-  return { server, sessionManager };
+  return { sessionManager, buildServer };
 }

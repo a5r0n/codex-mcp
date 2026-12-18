@@ -415,10 +415,10 @@ describe("the listing a client receives", () => {
       persistence,
       createClient: () => new MockClient() as never,
     });
-    const res = await connectPeer(ctx.server).callTool<ToolCallResult>("codex_session", {
+    const res = await connectPeer(ctx.buildServer()).callTool<ToolCallResult>("codex_session", {
       action: "list",
     });
-    await ctx.server.close();
+    ctx.sessionManager.destroy();
 
     expect(res.isError).toBeFalsy();
     const sessions = present(res.structuredContent?.sessions, "the listed sessions");

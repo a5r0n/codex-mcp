@@ -15,7 +15,7 @@ interface McpTool {
 
 const EXPECTED_TOOL_NAMES = ["codex", "codex_check", "codex_reply", "codex_session", "codex_setup"];
 
-let server: ReturnType<typeof createServer>["server"];
+let server: ReturnType<ReturnType<typeof createServer>["buildServer"]>;
 
 async function listTools(): Promise<Map<string, McpTool>> {
   const resp = await connectPeer(server).request<{ tools: McpTool[] }>("tools/list");
@@ -37,7 +37,7 @@ function propertiesOf(schema: McpTool["inputSchema"], label: string): Record<str
 
 describe("tools/list metadata", () => {
   beforeEach(() => {
-    server = createServer(process.cwd()).server;
+    server = createServer(process.cwd()).buildServer();
   });
 
   afterEach(async () => {
@@ -203,7 +203,7 @@ describe("what the codex schema asks for, given the environment", () => {
 
   it("requires the approval policy of the turn where the environment sets none", async () => {
     for (const key of KEYS) delete process.env[key];
-    server = createServer(process.cwd()).server;
+    server = createServer(process.cwd()).buildServer();
 
     const codex = tool(await listTools(), "codex");
     const properties = propertiesOf(codex.inputSchema, "codex");
@@ -221,7 +221,7 @@ describe("what the codex schema asks for, given the environment", () => {
   it("publishes it as optional, naming the value in force, where the environment sets it", async () => {
     process.env[SESSION_DEFAULT_ENV.approvalPolicy] = "never";
     process.env[SESSION_DEFAULT_ENV.sandbox] = "danger-full-access";
-    server = createServer(process.cwd()).server;
+    server = createServer(process.cwd()).buildServer();
 
     const codex = tool(await listTools(), "codex");
     const properties = propertiesOf(codex.inputSchema, "codex");

@@ -93,18 +93,17 @@ guard. It runs once:
    flushed, and every `owner.json` this server wrote is removed. It comes first
    because a shutdown usually starts when the client went away, and every write
    to that client from here on can block until the force-exit timer fires.
-3. The `server_stopping` notification and the transport close, each given one
-   second. A client that died leaves a pipe nothing drains, so the SDK's write
-   waits for a `drain` event that never arrives; the deadline reports the step
-   and the shutdown carries on.
-4. `SessionManager.destroy()` clears every pending timer and terminates every
+3. `SessionManager.destroy()` clears every pending timer and terminates every
    child.
+4. The transport close, given one second. A client that died leaves a pipe
+   nothing drains, so a write to it can wait for a `drain` event that never
+   arrives; the deadline reports the step and the shutdown carries on.
 
 **The stdin path.** On stdio there is one client, on the other end of that pipe,
 so a stdin that has really ended is the end of the session.
-`StdioServerTransport` subscribes to neither `end` nor `close`, so
-`isConnected()` answers true for the life of the process and cannot gate the
-decision. A stream that is readable again clears the shutdown attempt instead.
+The transport closes itself on that end, and the sessions outlive it: what the
+transport says does not gate the decision, the state of the stream does. A
+stream that is readable again clears the shutdown attempt.
 With no active session the server exits at once; with one it waits up to 10
 seconds, 15 on Windows.
 

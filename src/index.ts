@@ -5,8 +5,7 @@
  * `codex app-server` child process per session.
  */
 
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { type StdioServerHandle, serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createServer } from "./mcp/index.js";
 import type { RecoveredSession } from "./persistence/index.js";
 import type { SessionManager } from "./session/manager/session-manager.js";
@@ -164,7 +163,7 @@ class ServerLifecycle {
   };
 
   constructor(
-    private readonly server: McpServer,
+    private readonly connection: StdioServerHandle,
     private readonly sessionManager: SessionManager,
     private readonly persistence: SessionPersistence | undefined
   ) {}
@@ -176,9 +175,8 @@ class ServerLifecycle {
     // Windows: Ctrl+Break / console close scenarios.
     process.on("SIGBREAK", () => void this.shutdown("SIGBREAK"));
     // `beforeExit` fires with an empty event loop: nothing is left to serve, so the
-    // sessions are written down before the process goes. `server.isConnected()`
-    // cannot gate this — the stdio transport reports itself connected for the life
-    // of the process — and `shutdown` runs once whatever calls it.
+    // sessions are written down before the process goes. `shutdown` runs once
+    // whatever calls it.
     process.on("beforeExit", () => void this.shutdown("beforeExit"));
     process.on("uncaughtException", this.handleUnexpectedError);
     process.on("unhandledRejection", this.handleUnexpectedError);
@@ -216,15 +214,9 @@ class ServerLifecycle {
 
     this.writeSessionsDown();
 
-    if (this.server.isConnected()) {
-      await withDeadline(
-        this.sendStopping(reason, runningCount, activeSessions.length),
-        CLIENT_WRITE_DEADLINE_MS,
-        "the server_stopping notification"
-      );
-    }
-
-    await withDeadline(this.server.close(), CLIENT_WRITE_DEADLINE_MS, "the transport close");
+    // Takes down the app-server children rather than leaving them to the reaper.
+    this.sessionManager.destroy();
+    await withDeadline(this.connection.close(), CLIENT_WRITE_DEADLINE_MS, "the transport close");
 
     this.persistence?.destroy();
     process.exitCode = this.lastExitCode;
@@ -259,22 +251,6 @@ class ServerLifecycle {
     } catch (err) {
       console.error("[codex-mcp] Failed to write the sessions down on shutdown:", err);
     }
-  }
-
-  private sendStopping(
-    reason: string,
-    activeSessions: number,
-    totalSessions: number
-  ): Promise<unknown> {
-    return this.server.sendLoggingMessage({
-      level: "info",
-      data: {
-        event: "server_stopping",
-        reason,
-        activeSessions,
-        totalSessions,
-      },
-    });
   }
 
   private clearStdinShutdownTimer(): void {
@@ -355,21 +331,21 @@ async function main(): Promise<void> {
   reportRecoveredSessions(recovered, pruned);
 
   const serverCwd = process.cwd();
-  const ctx = createServer(serverCwd, { persistence });
-  const server = ctx.server;
-  const sessionManager = ctx.sessionManager;
+  const { sessionManager, buildServer } = createServer(serverCwd, { persistence });
 
   // Take into memory the sessions no other running server holds.
   if (recovered.length > 0) {
     sessionManager.ingestRecovered(recovered);
   }
 
-  const transport = new StdioServerTransport();
+  // The entry picks the protocol revision the client speaks, so one process
+  // serves the clients of both.
+  const connection = serveStdio(buildServer, {
+    onerror: (error) => console.error(`[codex-mcp] MCP connection: ${error.message}`),
+  });
 
-  const lifecycle = new ServerLifecycle(server, sessionManager, persistence);
+  const lifecycle = new ServerLifecycle(connection, sessionManager, persistence);
   lifecycle.installProcessHandlers();
-
-  await server.connect(transport);
   console.error(`codex-mcp server started (cwd: ${serverCwd})`);
 
   await reapAdoptedOrphans(recovered);

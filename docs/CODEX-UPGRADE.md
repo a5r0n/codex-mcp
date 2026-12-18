@@ -2,7 +2,7 @@
 
 `codex-mcp` spawns `codex app-server` and speaks its JSON-RPC wire format, so a
 Codex CLI upgrade is a protocol upgrade. This document is the procedure for one.
-The same procedure covers a change in `@modelcontextprotocol/sdk`, in `zod`, or
+The same procedure covers a change in `@modelcontextprotocol/server`, in `zod`, or
 in the bun/TypeScript floor that moves a tool interface.
 
 ## What decides

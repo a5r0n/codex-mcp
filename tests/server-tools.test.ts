@@ -69,12 +69,12 @@ describe("server tool registration", () => {
       createClient: () => client as unknown as AppServerClient,
     });
 
-    const peer = connectPeer(ctx.server);
+    const peer = connectPeer(ctx.buildServer());
     callTool = (name, args) => peer.callTool(name, args);
   });
 
   afterEach(async () => {
-    await ctx.server.close();
+    ctx.sessionManager.destroy();
     jest.restoreAllMocks();
   });
 
@@ -594,7 +594,7 @@ describe("server tool registration", () => {
     await startSession();
     expect(ctx.sessionManager.listSessions()).toHaveLength(1);
 
-    await ctx.server.close();
+    ctx.sessionManager.destroy();
 
     expect(client.destroy).toHaveBeenCalled();
     expect(ctx.sessionManager.listSessions()).toEqual([]);

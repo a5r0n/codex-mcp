@@ -5,9 +5,11 @@
  * schemas, the validation and the result shape a real client sees, and reads
  * none of the SDK's private state.
  */
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
+import {
+  InMemoryTransport,
+  LATEST_PROTOCOL_VERSION,
+  type McpServer,
+} from "@modelcontextprotocol/server";
 
 interface Reply {
   id?: string | number;

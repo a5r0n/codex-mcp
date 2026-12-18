@@ -34,6 +34,7 @@ mockModule("child_process", realModule1, () => {
 const { createServer } = await import("../src/mcp/index.js");
 const { Methods } = await import("../src/app-server/wire/index.js");
 
+import type { McpServer } from "@modelcontextprotocol/server";
 import type { SessionDefaults } from "../src/utils/session-defaults.js";
 import { connectPeer } from "./helpers/mcp-peer.js";
 
@@ -256,7 +257,7 @@ class StubCodexClient extends EventEmitter {
 }
 
 type OpenedServer = {
-  server: Awaited<ReturnType<typeof createServer>>["server"];
+  server: McpServer;
   docs: Map<string, string>;
   listedResources: Array<Record<string, unknown>>;
   tools: Map<string, { inputSchema?: JsonSchema; outputSchema?: JsonSchema }>;
@@ -264,8 +265,8 @@ type OpenedServer = {
 
 /** Everything a real MCP client can read off a server built with `options`. */
 async function openServer(options: Parameters<typeof createServer>[1]): Promise<OpenedServer> {
-  const created = createServer(process.cwd(), options);
-  const peer = connectPeer(created.server);
+  const created = createServer(process.cwd(), options).buildServer();
+  const peer = connectPeer(created);
 
   const resourceList = await peer.request<{ resources: Array<Record<string, unknown>> }>(
     "resources/list",
@@ -285,7 +286,7 @@ async function openServer(options: Parameters<typeof createServer>[1]): Promise<
 
   const toolList = await peer.request<{ tools: Array<Record<string, unknown>> }>("tools/list", {});
   return {
-    server: created.server,
+    server: created,
     docs,
     listedResources: resourceList.resources,
     tools: new Map(
@@ -298,7 +299,7 @@ async function openServer(options: Parameters<typeof createServer>[1]): Promise<
 }
 
 describe("resource documents served over MCP", () => {
-  let server: Awaited<ReturnType<typeof createServer>>["server"];
+  let server: McpServer;
   let docs: Map<string, string>;
   let listedResources: Array<Record<string, unknown>>;
   let tools: Map<string, { inputSchema?: JsonSchema; outputSchema?: JsonSchema }>;

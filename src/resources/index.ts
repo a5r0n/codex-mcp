@@ -1,5 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { ReadResourceResult } from "@modelcontextprotocol/sdk/types.js";
+import type { McpServer, ReadResourceResult } from "@modelcontextprotocol/server";
 import { detectCodexCliVersion } from "../utils/codex-version.js";
 import type { ResourceCatalogEntry } from "./catalog.js";
 import { asTextResource, RESOURCE_CATALOG, RESOURCE_URIS } from "./catalog.js";

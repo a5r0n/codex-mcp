@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import type { SessionManager } from "../session/manager/session-manager.js";
 import type { PollWindow } from "../utils/poll-window.js";
 import type { SessionDefaults } from "../utils/session-defaults.js";

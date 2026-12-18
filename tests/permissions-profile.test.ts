@@ -344,12 +344,12 @@ describe("what the tool schema refuses", () => {
       disableCleanup: true,
       createClient: () => client as unknown as AppServerClient,
     });
-    const peer = connectPeer(ctx.server);
+    const peer = connectPeer(ctx.buildServer());
     callTool = (name, args) => peer.callTool(name, args);
   });
 
   afterEach(async () => {
-    await ctx.server.close();
+    ctx.sessionManager.destroy();
   });
 
   it.each(["codex", "codex_reply"])(

@@ -4,11 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  getDefaultEnvironment,
-  StdioClientTransport,
-} from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { parseLaunchArgs, resolveSpawnTarget } from "./lib/launch-args.mjs";
 import { assertResourcesPresent, assertToolsPresent, codexMcpEnv } from "./lib/mcp-client.mjs";

@@ -1,5 +1,6 @@
 /** The five tools this server offers, each registered with the schemas it
  * answers by and the executor that does the work. */
+import { z } from "zod";
 import { executeCodex } from "../tools/codex.js";
 import { executeCodexCheck } from "../tools/codex-check.js";
 import { executeCodexReply } from "../tools/codex-reply.js";
@@ -23,7 +24,7 @@ function registerCodexTool(ctx: ToolContext): void {
       description:
         "Start a Codex session and return `{ sessionId, threadId, status, progress }` at once — the turn runs on. Follow it with `codex_check(action='poll', waitMs=300000)` in a loop until the status is terminal: that call answers the moment Codex says it is working on something new, so write its `progress.activity` out where the person waiting reads it, then call again. See `codex-mcp:///quickstart` for the loop, `codex-mcp:///config` for parameter guidance, and `codex-mcp:///delegation-guide` for approval/sandbox presets.",
       inputSchema: codexInputSchema(sessionDefaults),
-      outputSchema: sessionStartOutputShape,
+      outputSchema: z.object(sessionStartOutputShape),
       annotations: {
         title: "Start Codex Session",
         readOnlyHint: false,
@@ -45,7 +46,7 @@ function registerCodexReplyTool(ctx: ToolContext): void {
       description:
         "Continue existing session. Allowed in `idle`/`error`; otherwise `SESSION_BUSY`. Returns at once and the turn runs on; follow it with the same `codex_check(action='poll', waitMs=300000)` loop as `codex`.",
       inputSchema: codexReplyInputSchema,
-      outputSchema: sessionStartOutputShape,
+      outputSchema: z.object(sessionStartOutputShape),
       annotations: {
         title: "Continue Codex Session",
         readOnlyHint: false,
@@ -66,8 +67,8 @@ function registerCodexSetupTool(ctx: ToolContext): void {
       title: "Codex Setup",
       description:
         "Run local readiness checks for codex-mcp: executable resolution, the account the app server answers with, Codex CLI version against the minimum this server drives, the Windows sandbox on Windows, project config, and the permission profile ids this machine offers as `permissions`. Use this before starting a session when setup is uncertain, or to learn which profile ids exist here.",
-      inputSchema: setupInputShape,
-      outputSchema: setupResultShape,
+      inputSchema: z.object(setupInputShape),
+      outputSchema: z.object(setupResultShape),
       annotations: {
         title: "Codex Setup",
         readOnlyHint: true,
@@ -98,8 +99,8 @@ function registerCodexSessionTool(ctx: ToolContext): void {
 - clean: batch-remove idle/error/cancelled sessions, optionally from disk too. Pass statuses:["abandoned"] to drop cut-off sessions instead of resuming them.
 - clean_background_terminals: terminate every background terminal of this thread and answer what happened. backgroundTerminals.terminals lists what was there, each with terminated — what Codex answered for that process — and gone, measured by listing the thread again afterwards. backgroundTerminals.survivors is what was still standing at the end. A listing that failed leaves listError and no measurement, never a claim that the thread is clear.
 - terminate_background_terminal: terminate one of them. Takes processId, from a clean_background_terminals answer, and reports terminated; a process that stayed up answers false rather than raising.`,
-      inputSchema: sessionToolInputShape,
-      outputSchema: sessionToolOutputShape,
+      inputSchema: z.object(sessionToolInputShape),
+      outputSchema: z.object(sessionToolOutputShape),
       annotations: {
         title: "Manage Sessions",
         readOnlyHint: false,
@@ -124,7 +125,7 @@ poll: current status; with waitMs it holds the call until the status changes, an
 respond_permission: answer an approval action.
 respond_user_input: answer a user-input action.`,
       inputSchema: codexCheckInputSchema,
-      outputSchema: checkToolOutputShape,
+      outputSchema: z.object(checkToolOutputShape),
       annotations: {
         title: "Poll & Respond",
         readOnlyHint: false,
@@ -133,15 +134,15 @@ respond_user_input: answer a user-input action.`,
         openWorldHint: false,
       },
     },
-    (args, extra) =>
+    (args, { mcpReq }) =>
       runTool(
         () =>
           executeCodexCheck(
             args,
             sessionManager,
-            extra.signal,
+            mcpReq.signal,
             pollWindow,
-            progressReporterFor(extra._meta, extra.sendNotification)
+            progressReporterFor(mcpReq._meta, mcpReq.notify)
           ),
         payloadIsError
       )

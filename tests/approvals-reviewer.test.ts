@@ -299,10 +299,10 @@ describe("the approvalsReviewer parameter a client reads", () => {
     inputSchema?: { properties?: Record<string, { enum?: string[] }> };
   }
 
-  let server: ReturnType<typeof createServer>["server"];
+  let server: ReturnType<ReturnType<typeof createServer>["buildServer"]>;
 
   beforeEach(() => {
-    server = createServer(process.cwd()).server;
+    server = createServer(process.cwd()).buildServer();
   });
 
   afterEach(async () => {
