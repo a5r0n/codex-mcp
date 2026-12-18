@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
+import { TASKS_EXTENSION_ID } from "@modelcontextprotocol/server/ext/tasks";
 import { present } from "./present.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -184,6 +185,23 @@ export class ServerProcess {
       clientInfo: { name: "codex-mcp-e2e", version: "0.0.0" },
     });
     this.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  }
+
+  /**
+   * Send one request of revision 2026-07-28, which has no handshake: every
+   * request says which revision it speaks and what its client takes.
+   */
+  modernRequest<T>(
+    method: string,
+    params: Record<string, unknown> = {},
+    extensions: Record<string, unknown> = { [TASKS_EXTENSION_ID]: {} }
+  ): Promise<T> {
+    const _meta = {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { name: "codex-mcp-e2e", version: "0.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": { extensions },
+    };
+    return this.request(method, { ...params, _meta }) as Promise<T>;
   }
 
   /** Call a tool and return the structured content it answered with. */

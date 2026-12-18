@@ -6,9 +6,8 @@
  */
 
 import { type StdioServerHandle, serveStdio } from "@modelcontextprotocol/server/stdio";
-import { createServer } from "./mcp/index.js";
+import { createServer, type ServerContext } from "./mcp/index.js";
 import type { RecoveredSession } from "./persistence/index.js";
-import type { SessionManager } from "./session/manager/session-manager.js";
 import { reapOrphanProcesses } from "./session/orphan-reaper.js";
 import { type SessionPersistence, startDiskPersistence } from "./session/persistence.js";
 import {
@@ -164,7 +163,7 @@ class ServerLifecycle {
 
   constructor(
     private readonly connection: StdioServerHandle,
-    private readonly sessionManager: SessionManager,
+    private readonly context: ServerContext,
     private readonly persistence: SessionPersistence | undefined
   ) {}
 
@@ -203,7 +202,7 @@ class ServerLifecycle {
     const forceExitTimer = setTimeout(() => process.exit(this.lastExitCode), forceExitMs);
     if (forceExitTimer.unref) forceExitTimer.unref();
 
-    const activeSessions = this.sessionManager.listSessions();
+    const activeSessions = this.context.sessionManager.listSessions();
     const runningCount = activeSessions.filter(
       (s) => s.status === "running" || s.status === "waiting_approval"
     ).length;
@@ -215,7 +214,7 @@ class ServerLifecycle {
     this.writeSessionsDown();
 
     // Takes down the app-server children rather than leaving them to the reaper.
-    this.sessionManager.destroy();
+    this.context.close();
     await withDeadline(this.connection.close(), CLIENT_WRITE_DEADLINE_MS, "the transport close");
 
     this.persistence?.destroy();
@@ -247,7 +246,7 @@ class ServerLifecycle {
    */
   private writeSessionsDown(): void {
     try {
-      this.sessionManager.finalizeForShutdown();
+      this.context.sessionManager.finalizeForShutdown();
     } catch (err) {
       console.error("[codex-mcp] Failed to write the sessions down on shutdown:", err);
     }
@@ -266,7 +265,7 @@ class ServerLifecycle {
   }
 
   private hasActiveSessions(): boolean {
-    return this.sessionManager
+    return this.context.sessionManager
       .listSessions()
       .some((s) => s.status === "running" || s.status === "waiting_approval");
   }
@@ -292,7 +291,7 @@ class ServerLifecycle {
     if (decision === "reschedule") {
       if (active) {
         console.error(
-          `[codex-mcp] stdin closed; ${this.sessionManager.getActiveSessionCount()} active session(s) — waiting up to ${STDIN_SHUTDOWN_MAX_WAIT_MS}ms (elapsed: ${elapsedMs}ms)`
+          `[codex-mcp] stdin closed; ${this.context.sessionManager.getActiveSessionCount()} active session(s) — waiting up to ${STDIN_SHUTDOWN_MAX_WAIT_MS}ms (elapsed: ${elapsedMs}ms)`
         );
       }
       this.scheduleStdinTerminationCheck();
@@ -331,20 +330,20 @@ async function main(): Promise<void> {
   reportRecoveredSessions(recovered, pruned);
 
   const serverCwd = process.cwd();
-  const { sessionManager, buildServer } = createServer(serverCwd, { persistence });
+  const context = createServer(serverCwd, { persistence });
 
   // Take into memory the sessions no other running server holds.
   if (recovered.length > 0) {
-    sessionManager.ingestRecovered(recovered);
+    context.sessionManager.ingestRecovered(recovered);
   }
 
   // The entry picks the protocol revision the client speaks, so one process
   // serves the clients of both.
-  const connection = serveStdio(buildServer, {
+  const connection = serveStdio(context.buildServer, {
     onerror: (error) => console.error(`[codex-mcp] MCP connection: ${error.message}`),
   });
 
-  const lifecycle = new ServerLifecycle(connection, sessionManager, persistence);
+  const lifecycle = new ServerLifecycle(connection, context, persistence);
   lifecycle.installProcessHandlers();
   console.error(`codex-mcp server started (cwd: ${serverCwd})`);
 

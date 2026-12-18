@@ -114,14 +114,14 @@ function registerCodexSessionTool(ctx: ToolContext): void {
 }
 
 function registerCodexCheckTool(ctx: ToolContext): void {
-  const { server, sessionManager, sessionDefaults, pollWindow } = ctx;
+  const { server, sessionManager, sessionDefaults, pollWindow, turnTasks } = ctx;
   server.registerTool(
     "codex_check",
     {
       title: "Poll & Respond",
       description: `Report where a session stands and answer what it waits for. Every action returns the same payload: { sessionId, status, progress, actions[], result?, interactionState, recommendedNextAction }. The turn's own events are never returned — Codex writes the full transcript to its rollout log under ~/.codex/sessions/. Answer every entry of actions[]; stop checking on terminal status (idle/error/cancelled), where result carries the final answer and keeps carrying it while the session stands there. WARNING: without waitMs you are polling on a timer, and approvalTimeoutMs defaults to ${sessionDefaults.approvalTimeoutMs}ms, so approvals expire between checks unless you raise the timeout, use non-interactive policies, or pass waitMs — which answers the moment an approval arrives. See codex-mcp:///quickstart and codex-mcp:///gotchas.
 
-poll: current status; with waitMs it holds the call until the status changes, an action arrives, the turn ends, or Codex says it is working on something new — and answers with the state it found when the window runs out instead. Loop it: write progress.activity out where the person waiting reads it, then call again. progress.activityStandingMs says how long that same line has stood, so a turn that is still on it reads "compiling — 15 min" rather than repeating itself. waitedMs says how long the call was held. Pass until='turn_end' to sleep through those lines and be answered only when the turn ends or an action arrives: one call in place of the loop, for a caller that reports the result rather than the progress. Send _meta.progressToken and the same lines also arrive as notifications/progress while the call is still open, with a heartbeat every 30s.
+poll: current status; with waitMs it holds the call until the status changes, an action arrives, the turn ends, or Codex says it is working on something new — and answers with the state it found when the window runs out instead. Loop it: write progress.activity out where the person waiting reads it, then call again. progress.activityStandingMs says how long that same line has stood, so a turn that is still on it reads "compiling — 15 min" rather than repeating itself. waitedMs says how long the call was held. Pass until='turn_end' to sleep through those lines and be answered only when the turn ends or an action arrives: one call in place of the loop, for a caller that reports the result rather than the progress. A client that takes MCP tasks gets that wait as a task: the call returns at once, you go on working, and the answer is delivered to you when the turn ends or an action arrives. Send _meta.progressToken and the same lines also arrive as notifications/progress while the call is still open, with a heartbeat every 30s.
 respond_permission: answer an approval action.
 respond_user_input: answer a user-input action.`,
       inputSchema: codexCheckInputSchema,
@@ -134,8 +134,10 @@ respond_user_input: answer a user-input action.`,
         openWorldHint: false,
       },
     },
-    (args, { mcpReq }) =>
-      runTool(
+    (args, request) => {
+      if (turnTasks.accepts(args, request)) return turnTasks.start(args, request);
+      const { mcpReq } = request;
+      return runTool(
         () =>
           executeCodexCheck(
             args,
@@ -145,7 +147,8 @@ respond_user_input: answer a user-input action.`,
             progressReporterFor(mcpReq._meta, mcpReq.notify)
           ),
         payloadIsError
-      )
+      );
+    }
   );
 }
 

@@ -37,9 +37,14 @@ with the minutes it has stood — and needs to remember nothing between them.
 
 A caller that reports only the result passes `until="turn_end"` instead: the
 call sleeps through the activity lines and the warnings, and answers when the
-turn ends or an action arrives. Claude Code moves a tool call of its main
-conversation to the background once it has run two minutes, so the head agent
-works on while such a call stands and reads the answer when it returns.
+turn ends or an action arrives.
+
+To a client that takes MCP tasks, that call answers at once with a task. The
+agent goes on working, the task's status line follows the activity, and the
+answer is delivered when the wait is over. Cancelling the task stops the
+watching; the turn runs on. A task watches for 12 hours at most, or for `waitMs`
+when the call names one. Claude Code takes tasks in an interactive session and
+not in print mode, where the call is held.
 
 One wait is capped at 3,600,000 ms, and cut further to what the MCP client will
 hold a tool call open for. A turn that runs longer is carried by calling again:

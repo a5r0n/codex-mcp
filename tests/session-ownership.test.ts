@@ -418,7 +418,7 @@ describe("the listing a client receives", () => {
     const res = await connectPeer(ctx.buildServer()).callTool<ToolCallResult>("codex_session", {
       action: "list",
     });
-    ctx.sessionManager.destroy();
+    ctx.close();
 
     expect(res.isError).toBeFalsy();
     const sessions = present(res.structuredContent?.sessions, "the listed sessions");

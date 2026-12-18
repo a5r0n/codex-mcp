@@ -74,7 +74,7 @@ describe("server tool registration", () => {
   });
 
   afterEach(async () => {
-    ctx.sessionManager.destroy();
+    ctx.close();
     jest.restoreAllMocks();
   });
 
@@ -594,7 +594,7 @@ describe("server tool registration", () => {
     await startSession();
     expect(ctx.sessionManager.listSessions()).toHaveLength(1);
 
-    ctx.sessionManager.destroy();
+    ctx.close();
 
     expect(client.destroy).toHaveBeenCalled();
     expect(ctx.sessionManager.listSessions()).toEqual([]);

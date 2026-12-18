@@ -349,7 +349,7 @@ describe("what the tool schema refuses", () => {
   });
 
   afterEach(async () => {
-    ctx.sessionManager.destroy();
+    ctx.close();
   });
 
   it.each(["codex", "codex_reply"])(

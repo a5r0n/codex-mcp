@@ -14,6 +14,8 @@ version it names — [docs/RELEASING.md](docs/RELEASING.md).
 ### Added
 
 - **A poll can wait for the end of the turn.** `codex_check(action="poll", until="turn_end")` sleeps through activity lines and warnings and answers when the turn ends or an action arrives, so a caller that reports the result rather than the progress makes one call instead of a loop. Without `waitMs` it holds for as long as the MCP client tolerates. `until="change"`, the default, is the wait every poll had.
+- **That wait no longer occupies the agent that asked for it.** To a client that takes MCP tasks, a `codex_check` with `until="turn_end"` answers with a task: the agent goes on working, the task's status line follows the turn's activity, and the answer is delivered when the turn ends or an action arrives. Cancelling the task stops the watching and not the turn. Any other client gets the held call.
+- **The server brings a skill, `driving-codex`.** It says how to start, wait for, steer, answer and continue a session, and a client that lists MCP skills offers it before the first call.
 
 ### Changed
 

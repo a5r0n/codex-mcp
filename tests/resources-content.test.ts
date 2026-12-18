@@ -273,8 +273,12 @@ async function openServer(options: Parameters<typeof createServer>[1]): Promise<
     {}
   );
 
+  // The skill is listed beside the documents and has a suite of its own.
+  const documents = resourceList.resources.filter(
+    (resource) => !String(resource.uri).startsWith("skill://")
+  );
   const docs = new Map<string, string>();
-  for (const resource of resourceList.resources) {
+  for (const resource of documents) {
     const read = await peer.request<{ contents: Array<{ uri: string; text: string }> }>(
       "resources/read",
       {
@@ -288,7 +292,7 @@ async function openServer(options: Parameters<typeof createServer>[1]): Promise<
   return {
     server: created,
     docs,
-    listedResources: resourceList.resources,
+    listedResources: documents,
     tools: new Map(
       toolList.tools.map((tool) => [
         String(tool.name),

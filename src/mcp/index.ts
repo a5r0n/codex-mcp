@@ -4,11 +4,13 @@
  */
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerResources } from "../resources/index.js";
+import { skillCatalog } from "../resources/skill.js";
 import { SessionManager, type SessionManagerOptions } from "../session/manager/session-manager.js";
 import { PollWindow } from "../utils/poll-window.js";
 import { resolveSessionDefaults } from "../utils/session-defaults.js";
 import { registerTools } from "./register-tools.js";
 import type { ToolContext } from "./tool-context.js";
+import { TurnTasks } from "./turn-task.js";
 
 declare const __PKG_VERSION__: string;
 const SERVER_VERSION = typeof __PKG_VERSION__ !== "undefined" ? __PKG_VERSION__ : "0.0.0-dev";
@@ -22,6 +24,8 @@ export interface ServerContext {
    * so closing an instance leaves the sessions running.
    */
   buildServer: () => McpServer;
+  /** Stop every watch and take down the app-server children the sessions hold. */
+  close: () => void;
 }
 
 export function createServer(serverCwd: string, options?: SessionManagerOptions): ServerContext {
@@ -37,8 +41,13 @@ export function createServer(serverCwd: string, options?: SessionManagerOptions)
     `[codex-mcp] long poll: up to ${budget.budgetMs}ms per call (client ceiling: ${budget.ceilingMs ?? "none declared"}, source: ${budget.source})`
   );
 
+  const turnTasks = new TurnTasks(sessionManager);
+
   const buildServer = (): McpServer => {
-    const server = new McpServer({ name: "codex-mcp", version: SERVER_VERSION });
+    const server = new McpServer(
+      { name: "codex-mcp", version: SERVER_VERSION },
+      { extensions: [turnTasks.extension, skillCatalog] }
+    );
 
     registerResources(server, {
       version: SERVER_VERSION,
@@ -47,10 +56,22 @@ export function createServer(serverCwd: string, options?: SessionManagerOptions)
       diskPersistence: options?.persistence !== undefined,
     });
 
-    const ctx: ToolContext = { server, sessionManager, serverCwd, sessionDefaults, pollWindow };
+    const ctx: ToolContext = {
+      server,
+      sessionManager,
+      serverCwd,
+      sessionDefaults,
+      pollWindow,
+      turnTasks,
+    };
     registerTools(ctx);
     return server;
   };
 
-  return { sessionManager, buildServer };
+  const close = (): void => {
+    turnTasks.close();
+    sessionManager.destroy();
+  };
+
+  return { sessionManager, buildServer, close };
 }

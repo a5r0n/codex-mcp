@@ -117,6 +117,30 @@ function pollAction(
   return sessionManager.pollStatus(args.sessionId);
 }
 
+/**
+ * Watch a turn until it ends or needs an answer, on a wait no tool call is
+ * holding open. The client's tool-call ceiling has no say in this one.
+ */
+export function watchTurn(
+  sessionId: string,
+  sessionManager: SessionManager,
+  waitMs: number,
+  signal: AbortSignal,
+  progress: ProgressReporter,
+  heartbeatMs: number = heartbeatIntervalMs()
+): Promise<CheckResult> {
+  return pollWithWait(
+    sessionManager,
+    sessionId,
+    waitMs,
+    "turn_end",
+    signal,
+    undefined,
+    progress,
+    heartbeatMs
+  );
+}
+
 function rejectExecpolicyAmendment(args: CodexCheckParams): CheckRejection | undefined {
   if (args.decision === "acceptWithExecpolicyAmendment") {
     if (!args.execpolicy_amendment || args.execpolicy_amendment.length === 0) {
@@ -258,7 +282,7 @@ async function pollWithWait(
   waitMs: number,
   until: PollUntil,
   signal: AbortSignal | undefined,
-  pollWindow: PollWindow,
+  pollWindow: PollWindow | undefined,
   progress?: ProgressReporter,
   heartbeatMs = 0
 ): Promise<CheckResult> {
@@ -270,7 +294,7 @@ async function pollWithWait(
   try {
     await waitForSessionToMove(sessionManager, sessionId, state, until, deadline, signal);
 
-    if (signal?.aborted) {
+    if (signal?.aborted && pollWindow) {
       recordClientCut(pollWindow, Date.now() - startedAt, signal);
     }
 
