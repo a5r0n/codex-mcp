@@ -289,15 +289,7 @@ export class ServerProcess {
     }
   }
 
-  /**
-   * Stop the process whatever state it is in.
-   *
-   * `tests/server-lifecycle.e2e.test.ts` calls this from its `afterEach`, as
-   * `present(servers.pop(), "the server to dispose").dispose()`. fallow
-   * attributes a member call only to a receiver it can name by type, and the
-   * return of a generic helper is not one, so its scan reaches no call here.
-   */
-  // fallow-ignore-next-line unused-class-member -- the one call goes through `present()`
+  /** Stop the process whatever state it is in. */
   async dispose(): Promise<void> {
     if (this.child.exitCode === null && this.child.signalCode === null) {
       this.child.kill("SIGKILL");

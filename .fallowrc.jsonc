@@ -5,6 +5,9 @@
   // The vendored Codex JSON schemas are not hand-written and nothing imports
   // them; `tests/protocol-schema.test.ts` reads them off disk.
   "ignorePatterns": ["codex-schema/**"],
+  // The smoke script is an entry point of the check gate and is not published,
+  // so the MCP client it drives the server with stays a dev dependency.
+  "ignoreDependencies": ["@modelcontextprotocol/client"],
   "includeEntryExports": true,
   "duplicates": {
     // A pair of like blocks is what a type and its schema, or an approval and
