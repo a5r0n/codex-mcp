@@ -266,7 +266,9 @@ A check with `waitMs` reads the session's signal — its status, the ids of its
 open actions, and the completion instant of its last result — and returns at
 once when the session already waits on the caller. Otherwise it waits on
 `waitForChange` and reads the signal again, until it differs from the one it
-started with, the request aborts, or the budget runs out.
+started with, the request aborts, or the budget runs out. `until="turn_end"`
+drops the comparison with the first signal, so only a session that waits on the
+caller — an open action, or a turn that ended — ends the wait early.
 
 `notifyWaiters` wakes waiters on that signal and on nothing else, so a stream of
 deltas or token-counter updates leaves a waiter asleep. A measured run of ten

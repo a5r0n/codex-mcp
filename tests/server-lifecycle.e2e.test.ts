@@ -198,6 +198,28 @@ describe.skipIf(!HARNESS_RUNS_HERE)("session metadata", () => {
     expect(notification.params.progressToken).toBe("tok-e2e");
     expect(notification.params.progress).toBeGreaterThanOrEqual(1);
   }, 40_000);
+
+  it("keeps sending the activity while a poll sleeps until the end of the turn", async () => {
+    const server = startServer();
+    await server.initialize();
+    const started = await server.callTool("codex", {
+      prompt: "ACTIVITY=Counting-the-files HANG",
+      cwd: process.cwd(),
+      approvalPolicy: "never",
+      sandbox: "read-only",
+    });
+
+    server.startToolCallWithProgress(
+      "codex_check",
+      { action: "poll", sessionId: started.sessionId, until: "turn_end" },
+      "tok-until"
+    );
+
+    const notification = await server.waitForNotification("notifications/progress", 10_000, (n) =>
+      String(n.params.message).startsWith("Counting-the-files")
+    );
+    expect(notification.params.progressToken).toBe("tok-until");
+  }, 40_000);
 });
 
 describe.skipIf(!HARNESS_RUNS_HERE)("two servers on one state directory", () => {

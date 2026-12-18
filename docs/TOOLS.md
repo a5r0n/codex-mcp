@@ -136,6 +136,7 @@ Every action answers with the same payload:
 | `action` | `poll` \| `respond_permission` \| `respond_user_input` | always |
 | `sessionId` | string | always |
 | `waitMs` | number, clamped to `3600000` and to what the client tolerates | `poll` |
+| `until` | `change` (default) \| `turn_end` | `poll` |
 | `requestId` | string | both `respond_*`, required |
 | `decision` | see below | `respond_permission`, required |
 | `execpolicy_amendment` | string[] | `decision="acceptWithExecpolicyAmendment"`, required there |
@@ -192,6 +193,12 @@ The payload's parts:
 arrives, the turn ends, a new warning arrives, or Codex says it is working on
 something new. Reasoning, command output, message deltas, token counters and a
 warning the backend has already sent do not end the wait.
+
+`until="turn_end"` leaves two things that end the wait: the end of the turn and
+an action to answer. Activity lines and warnings do not, so one call covers the
+turn for a caller that reports the result rather than the progress. Without
+`waitMs` it holds for the whole window; a turn that outlasts the window answers
+`running`, and the same call again carries on. `waitMs=0` still answers at once.
 
 A round of `300000` is what the driver is written for: the caller writes
 `progress.activity` out after each round and calls again, so the person waiting

@@ -977,6 +977,64 @@ describe("executeCodexCheck", () => {
     });
   });
 
+  describe('until: "turn_end"', () => {
+    const holdToTheEnd = (extra: { waitMs?: number } = {}, window = pinnedWindow()) =>
+      executeCodexCheck(
+        { action: "poll", sessionId, until: "turn_end", ...extra },
+        manager,
+        undefined,
+        window
+      );
+
+    it("holds through the activity lines and answers with the finished turn", async () => {
+      const clock = useFakeClock();
+      const pending = holdToTheEnd({ waitMs: 5000 });
+      setTimeout(() => emitOutput("%%%ACTIVITY: reading the test%%%\n"), 20);
+      setTimeout(() => emitOutput("%%%ACTIVITY: running the suite%%%\n"), 40);
+      setTimeout(() => completeTurn("the answer"), 60);
+
+      await clock.advance(60);
+      const res = expectCheck(await pending);
+
+      expect(res.status).toBe("idle");
+      expect(res.result?.text).toBe("the answer");
+      expect(res.waitedMs).toBe(60);
+    });
+
+    it("still hands an approval over the moment it arrives", async () => {
+      const clock = useFakeClock();
+      const pending = holdToTheEnd({ waitMs: 5000 });
+      setTimeout(() => emitOutput("%%%ACTIVITY: fetching%%%\n"), 20);
+      setTimeout(() => requestApproval(), 40);
+
+      await clock.advance(40);
+      const res = expectCheck(await pending);
+
+      expect(res.actions).toHaveLength(1);
+      expect(res.recommendedNextAction).toBe("respond_permission");
+      expect(res.waitedMs).toBe(40);
+    });
+
+    it("holds for the whole window when the caller names no waitMs", async () => {
+      const clock = useFakeClock();
+      const pending = holdToTheEnd({}, new PollWindow({ MCP_TOOL_TIMEOUT: "20000" }));
+      setTimeout(() => emitOutput("%%%ACTIVITY: still going%%%\n"), 20);
+
+      await clock.advance(20_000 - POLL_WINDOW_MARGIN_MS);
+      const res = expectCheck(await pending);
+
+      expect(res.status).toBe("running");
+      expect(res.waitedMs).toBe(20_000 - POLL_WINDOW_MARGIN_MS);
+    });
+
+    it("answers at once when waitMs is zero", () => {
+      const res = expectCheck(holdToTheEnd({ waitMs: 0 }));
+
+      expect(res.status).toBe("running");
+      expect(res.waitedMs).toBeUndefined();
+    });
+  });
+
   describe("respond_permission", () => {
     beforeEach(() => {
       requestApproval();

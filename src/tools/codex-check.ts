@@ -10,6 +10,7 @@ import {
   ErrorCode,
   MAX_LONG_POLL_WAIT_MS,
   type NetworkPolicyAmendment,
+  type PollUntil,
   type SessionSignal,
 } from "../types/index.js";
 import { PollWindow } from "../utils/poll-window.js";
@@ -24,6 +25,8 @@ export interface CodexCheckParams {
   sessionId: string;
   /** poll: block up to this many ms for a change the caller acts on. */
   waitMs?: number;
+  /** poll: what ends that wait. Defaults to any change the caller reports. */
+  until?: PollUntil;
   // respond_permission params
   requestId?: string;
   decision?: ApprovalDecision;
@@ -68,6 +71,18 @@ export function executeCodexCheck(
   }
 }
 
+/** Whether the caller sent anything that only a respond_* action reads. */
+function namesRespondInput(args: CodexCheckParams): boolean {
+  return [
+    args.requestId,
+    args.decision,
+    args.execpolicy_amendment,
+    args.network_policy_amendment,
+    args.denyMessage,
+    args.answers,
+  ].some((input) => input !== undefined);
+}
+
 function pollAction(
   args: CodexCheckParams,
   sessionManager: SessionManager,
@@ -76,27 +91,22 @@ function pollAction(
   progress: ProgressReporter | undefined,
   heartbeatMs: number
 ): CodexCheckReturn {
-  if (
-    args.requestId !== undefined ||
-    args.decision !== undefined ||
-    args.execpolicy_amendment !== undefined ||
-    args.network_policy_amendment !== undefined ||
-    args.denyMessage !== undefined ||
-    args.answers !== undefined
-  ) {
+  if (namesRespondInput(args)) {
     return {
       error: `Error [${ErrorCode.INVALID_ARGUMENT}]: requestId/decision/execpolicy_amendment/network_policy_amendment/denyMessage/answers are only valid for respond_* actions`,
       isError: true,
     };
   }
 
-  const waitMs = args.waitMs;
+  // A caller waiting for the end of the turn asked to wait, however long that is.
+  const waitMs = args.waitMs ?? (args.until === "turn_end" ? MAX_LONG_POLL_WAIT_MS : undefined);
   const budgetMs = pollWindow.budgetMs();
   if (typeof waitMs === "number" && waitMs > 0 && budgetMs > 0) {
     return pollWithWait(
       sessionManager,
       args.sessionId,
       Math.min(waitMs, MAX_LONG_POLL_WAIT_MS, budgetMs),
+      args.until ?? "change",
       requestSignal,
       pollWindow,
       progress,
@@ -235,6 +245,8 @@ function respondUserInput(
  * traffic in between returns nothing, and a window in which none of them
  * happened returns the status it started with, because the client will not hold
  * the call any longer. `waitedMs` on the answer says which of the two it was.
+ * With `until: "turn_end"` a new line does not return either: only the end of
+ * the turn and an action to answer do.
  *
  * The same lines also travel out of the call while it is still held, as
  * `notifications/progress`, together with a heartbeat repeating the standing
@@ -244,6 +256,7 @@ async function pollWithWait(
   sessionManager: SessionManager,
   sessionId: string,
   waitMs: number,
+  until: PollUntil,
   signal: AbortSignal | undefined,
   pollWindow: PollWindow,
   progress?: ProgressReporter,
@@ -255,7 +268,7 @@ async function pollWithWait(
 
   const stopReporting = startReporting(sessionManager, sessionId, startedAt, heartbeatMs, progress);
   try {
-    await waitForSessionToMove(sessionManager, sessionId, state, deadline, signal);
+    await waitForSessionToMove(sessionManager, sessionId, state, until, deadline, signal);
 
     if (signal?.aborted) {
       recordClientCut(pollWindow, Date.now() - startedAt, signal);
@@ -268,19 +281,23 @@ async function pollWithWait(
 }
 
 /**
- * Wait while the session still stands where `from` found it, up to `deadline`.
+ * Wait up to `deadline` while the session needs nothing from the caller and,
+ * unless the wait is for the end of the turn, still stands where `from` found it.
  */
 async function waitForSessionToMove(
   sessionManager: SessionManager,
   sessionId: string,
   from: SessionSignal,
+  until: PollUntil,
   deadline: number,
   signal: AbortSignal | undefined
 ): Promise<void> {
   let state = from;
   const baseline = state.key;
 
-  while (!state.awaitsCaller && state.key === baseline && !signal?.aborted) {
+  const holds = (): boolean => until === "turn_end" || state.key === baseline;
+
+  while (!state.awaitsCaller && holds() && !signal?.aborted) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) break;
 

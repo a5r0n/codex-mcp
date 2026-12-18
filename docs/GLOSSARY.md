@@ -115,7 +115,8 @@ the result text. [SESSIONS.md](SESSIONS.md) states the bounds.
 
 **long poll** — `codex_check(action="poll", waitMs=…)`: the call blocks until
 the status changes, an action arrives, the turn ends, or Codex says it is working
-on something new. One wait is capped; a turn longer than the cap is carried by
+on something new; with `until="turn_end"`, only until the turn ends or an action
+arrives. One wait is capped; a turn longer than the cap is carried by
 repeating the call.
 
 **round** — one long poll and the line the caller writes after it. The driver

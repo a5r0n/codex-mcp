@@ -11,6 +11,10 @@ version it names — [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **A poll can wait for the end of the turn.** `codex_check(action="poll", until="turn_end")` sleeps through activity lines and warnings and answers when the turn ends or an action arrives, so a caller that reports the result rather than the progress makes one call instead of a loop. Without `waitMs` it holds for as long as the MCP client tolerates. `until="change"`, the default, is the wait every poll had.
+
 ## [3.1.0] - 2026-09-03
 
 ### Changed

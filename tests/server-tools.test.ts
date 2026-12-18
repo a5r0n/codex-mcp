@@ -440,6 +440,28 @@ describe("server tool registration", () => {
       }
     });
 
+    it("takes until on a poll and refuses it on a respond", async () => {
+      const sessionId = await startSession();
+
+      const polled = await callTool("codex_check", {
+        action: "poll",
+        sessionId,
+        until: "turn_end",
+        waitMs: 5,
+      });
+      expect(polled.isError).toBe(false);
+
+      const responded = await callTool("codex_check", {
+        action: "respond_permission",
+        sessionId,
+        until: "turn_end",
+        requestId: "req_1",
+        decision: "accept",
+      });
+      expect(responded.isError).toBe(true);
+      expect(responded.content[0].text).toContain("until is only allowed for action='poll'");
+    });
+
     it("takes waitMs on a poll and refuses it on a respond", async () => {
       const sessionId = await startSession();
 

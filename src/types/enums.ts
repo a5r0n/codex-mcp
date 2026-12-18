@@ -55,6 +55,10 @@ export type SessionAction = (typeof SESSION_ACTIONS)[number];
 export const CHECK_ACTIONS = ["poll", "respond_permission", "respond_user_input"] as const;
 export type CheckAction = (typeof CHECK_ACTIONS)[number];
 
+/** What ends a held poll: any change worth reporting, or only one the caller acts on. */
+export const POLL_UNTIL = ["change", "turn_end"] as const;
+export type PollUntil = (typeof POLL_UNTIL)[number];
+
 export const COMMAND_DECISIONS = [
   "accept",
   "acceptForSession",

@@ -35,6 +35,12 @@ long the session has been on the line it answers with. A caller that polls in
 rounds of 300000 writes one line per round — the new heading, or the standing one
 with the minutes it has stood — and needs to remember nothing between them.
 
+A caller that reports only the result passes `until="turn_end"` instead: the
+call sleeps through the activity lines and the warnings, and answers when the
+turn ends or an action arrives. Claude Code moves a tool call of its main
+conversation to the background once it has run two minutes, so the head agent
+works on while such a call stands and reads the answer when it returns.
+
 One wait is capped at 3,600,000 ms, and cut further to what the MCP client will
 hold a tool call open for. A turn that runs longer is carried by calling again:
 the cap bounds a single call, not a turn. A wait that reaches the cap

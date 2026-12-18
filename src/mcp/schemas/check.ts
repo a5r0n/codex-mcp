@@ -5,6 +5,7 @@ import {
   ALL_DECISIONS,
   CHECK_ACTIONS,
   MAX_LONG_POLL_WAIT_MS,
+  POLL_UNTIL,
   SESSION_STATUSES,
 } from "../../types/index.js";
 import {
@@ -104,6 +105,7 @@ const REMOVED_CHECK_INPUTS: Record<string, string> = {
 interface CheckToolInput {
   action: (typeof CHECK_ACTIONS)[number];
   waitMs?: number | undefined;
+  until?: (typeof POLL_UNTIL)[number] | undefined;
   requestId?: string | undefined;
   decision?: string | undefined;
   execpolicy_amendment?: string[] | undefined;
@@ -174,10 +176,18 @@ function rejectPermissionAmendments(value: CheckToolInput, addIssue: IssueSink):
   }
 }
 
-function rejectPermissionInputs(value: CheckToolInput, addIssue: IssueSink): void {
+/** waitMs and until shape a wait, and only a poll waits. */
+function rejectPollOnlyInputs(value: CheckToolInput, addIssue: IssueSink): void {
   if (value.waitMs !== undefined) {
     addIssue("waitMs", "waitMs is only allowed for action='poll'.");
   }
+  if (value.until !== undefined) {
+    addIssue("until", "until is only allowed for action='poll'.");
+  }
+}
+
+function rejectPermissionInputs(value: CheckToolInput, addIssue: IssueSink): void {
+  rejectPollOnlyInputs(value, addIssue);
   if (!value.requestId) {
     addIssue("requestId", "requestId is required for action='respond_permission'.");
   }
@@ -191,9 +201,7 @@ function rejectPermissionInputs(value: CheckToolInput, addIssue: IssueSink): voi
 }
 
 function rejectUserInputInputs(value: CheckToolInput, addIssue: IssueSink): void {
-  if (value.waitMs !== undefined) {
-    addIssue("waitMs", "waitMs is only allowed for action='poll'.");
-  }
+  rejectPollOnlyInputs(value, addIssue);
   if (!value.requestId) {
     addIssue("requestId", "requestId is required for action='respond_user_input'.");
   }
@@ -214,6 +222,12 @@ export const codexCheckInputSchema = z
       .optional()
       .describe(
         `Long-poll for action='poll': block until the status changes, an action arrives or the turn ends. Ask for more than the task can take — ${MAX_LONG_POLL_WAIT_MS} is the maximum — and the server holds the call for as long as this MCP client tolerates one, then answers with the state it found. Omit or 0 to answer at once, which is polling on a timer.`
+      ),
+    until: z
+      .enum(POLL_UNTIL)
+      .optional()
+      .describe(
+        "What ends the wait of action='poll'. `change` (the default): anything worth reporting, each new activity line included. `turn_end`: only the end of the turn or an action to answer, so one call covers the turn — and without waitMs it holds for as long as this MCP client tolerates."
       ),
     // respond_permission
     requestId: z.string().optional().describe("Request ID from actions[]"),
