@@ -43,8 +43,9 @@ To a client that takes MCP tasks, that call answers at once with a task. The
 agent goes on working, the task's status line follows the activity, and the
 answer is delivered when the wait is over. Cancelling the task stops the
 watching; the turn runs on. A task watches for 12 hours at most, or for `waitMs`
-when the call names one. Claude Code takes tasks in an interactive session and
-not in print mode, where the call is held.
+when the call names one. Which Claude Code sessions take tasks is listed under
+[What a call needs to become an MCP task](https://code.claude.com/docs/en/mcp.md#requirements-for-mcp-tasks);
+in the others the call is held.
 
 One wait is capped at 3,600,000 ms, and cut further to what the MCP client will
 hold a tool call open for. A turn that runs longer is carried by calling again:
