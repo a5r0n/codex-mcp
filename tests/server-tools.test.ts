@@ -12,6 +12,7 @@ import { EventEmitter } from "node:events";
 import type { AppServerClient } from "../src/app-server/client/index.js";
 import { Methods } from "../src/app-server/wire/index.js";
 import { createServer } from "../src/mcp/index.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 import { present } from "./helpers/present.js";
 
 class MockClient extends EventEmitter {
@@ -68,28 +69,8 @@ describe("server tool registration", () => {
       createClient: () => client as unknown as AppServerClient,
     });
 
-    const internal = ctx.server as unknown as {
-      server: {
-        _requestHandlers: Map<string, (req: unknown, extra: unknown) => Promise<unknown>>;
-      };
-    };
-    const registered = internal.server._requestHandlers.get("tools/call");
-    expect(registered).toBeTypeOf("function");
-    const handler = present(registered, "the tools/call request handler");
-
-    let nextId = 1;
-    callTool = async (name, args) => {
-      const controller = new AbortController();
-      return (await handler(
-        {
-          jsonrpc: "2.0",
-          id: nextId++,
-          method: "tools/call",
-          params: { name, arguments: args },
-        },
-        { signal: controller.signal }
-      )) as ToolCallResult;
-    };
+    const peer = connectPeer(ctx.server);
+    callTool = (name, args) => peer.callTool(name, args);
   });
 
   afterEach(async () => {

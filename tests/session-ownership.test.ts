@@ -12,6 +12,7 @@ import { ownStartedAt } from "../src/persistence/process-identity.js";
 import { SessionManager } from "../src/session/manager/session-manager.js";
 import { SessionPersistence } from "../src/session/persistence.js";
 import { ErrorCode } from "../src/types/index.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 import { present } from "./helpers/present.js";
 
 class MockClient extends EventEmitter {
@@ -414,25 +415,9 @@ describe("the listing a client receives", () => {
       persistence,
       createClient: () => new MockClient() as never,
     });
-    const internal = ctx.server as unknown as {
-      server: {
-        _requestHandlers: Map<string, (req: unknown, extra: unknown) => Promise<unknown>>;
-      };
-    };
-    const handler = present(
-      internal.server._requestHandlers.get("tools/call"),
-      "the tools/call request handler"
-    );
-
-    const res = (await handler(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "codex_session", arguments: { action: "list" } },
-      },
-      { signal: new AbortController().signal }
-    )) as ToolCallResult;
+    const res = await connectPeer(ctx.server).callTool<ToolCallResult>("codex_session", {
+      action: "list",
+    });
     await ctx.server.close();
 
     expect(res.isError).toBeFalsy();

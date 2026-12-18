@@ -2,9 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createServer } from "../src/mcp/index.js";
 import { RESOURCE_URIS } from "../src/resources/index.js";
 import { SESSION_DEFAULT_ENV } from "../src/utils/session-defaults.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 import { present } from "./helpers/present.js";
-
-type RequestHandler = (req: unknown, extra: unknown) => Promise<unknown>;
 
 interface McpTool {
   name: string;
@@ -18,20 +17,8 @@ const EXPECTED_TOOL_NAMES = ["codex", "codex_check", "codex_reply", "codex_sessi
 
 let server: ReturnType<typeof createServer>["server"];
 
-function handlerFor(method: string): RequestHandler {
-  const internal = server as unknown as {
-    server: { _requestHandlers: Map<string, RequestHandler> };
-  };
-  const handler = internal.server._requestHandlers.get(method);
-  expect(handler, `no request handler registered for ${method}`).toBeTypeOf("function");
-  return present(handler, `the ${method} request handler`);
-}
-
 async function listTools(): Promise<Map<string, McpTool>> {
-  const resp = (await handlerFor("tools/list")(
-    { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
-    {}
-  )) as { tools: McpTool[] };
+  const resp = await connectPeer(server).request<{ tools: McpTool[] }>("tools/list");
   return new Map(resp.tools.map((t) => [t.name, t]));
 }
 
@@ -188,15 +175,10 @@ describe("tools/list metadata", () => {
   it("reports the registered tool count in the compat report resource", async () => {
     const tools = await listTools();
 
-    const read = (await handlerFor("resources/read")(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "resources/read",
-        params: { uri: RESOURCE_URIS.compatReport },
-      },
-      {}
-    )) as { contents: Array<{ text: string }> };
+    const read = await connectPeer(server).request<{ contents: Array<{ text: string }> }>(
+      "resources/read",
+      { uri: RESOURCE_URIS.compatReport }
+    );
 
     const compat = JSON.parse(read.contents[0].text) as {
       toolCounts?: Record<string, number>;

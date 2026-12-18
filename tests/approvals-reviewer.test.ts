@@ -16,6 +16,7 @@ import { executeCodex } from "../src/tools/codex.js";
 import { executeCodexReply } from "../src/tools/codex-reply.js";
 import { APPROVALS_REVIEWERS } from "../src/types/index.js";
 import type { SessionDefaults } from "../src/utils/session-defaults.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 import { present } from "./helpers/present.js";
 
 const DEFAULTS: SessionDefaults = { effort: "low", approvalTimeoutMs: 60_000 };
@@ -293,7 +294,6 @@ describe("a review that denies reaches the caller", () => {
 });
 
 describe("the approvalsReviewer parameter a client reads", () => {
-  type RequestHandler = (req: unknown, extra: unknown) => Promise<unknown>;
   interface McpTool {
     name: string;
     inputSchema?: { properties?: Record<string, { enum?: string[] }> };
@@ -310,17 +310,7 @@ describe("the approvalsReviewer parameter a client reads", () => {
   });
 
   async function toolsByName(): Promise<Map<string, McpTool>> {
-    const internal = server as unknown as {
-      server: { _requestHandlers: Map<string, RequestHandler> };
-    };
-    const handler = present(
-      internal.server._requestHandlers.get("tools/list"),
-      "the tools/list request handler"
-    );
-    const resp = (await handler(
-      { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
-      {}
-    )) as { tools: McpTool[] };
+    const resp = await connectPeer(server).request<{ tools: McpTool[] }>("tools/list");
     return new Map(resp.tools.map((t) => [t.name, t]));
   }
 

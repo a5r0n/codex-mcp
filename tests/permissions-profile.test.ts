@@ -19,6 +19,7 @@ import { SessionManager } from "../src/session/manager/session-manager.js";
 import { executeCodex } from "../src/tools/codex.js";
 import { executeCodexReply } from "../src/tools/codex-reply.js";
 import type { SessionDefaults } from "../src/utils/session-defaults.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 import { present } from "./helpers/present.js";
 
 const DEFAULTS: SessionDefaults = { effort: "low", approvalTimeoutMs: 60_000 };
@@ -343,26 +344,8 @@ describe("what the tool schema refuses", () => {
       disableCleanup: true,
       createClient: () => client as unknown as AppServerClient,
     });
-    const internal = ctx.server as unknown as {
-      server: {
-        _requestHandlers: Map<string, (req: unknown, extra: unknown) => Promise<unknown>>;
-      };
-    };
-    const handler = present(
-      internal.server._requestHandlers.get("tools/call"),
-      "the tools/call request handler"
-    );
-    let nextId = 1;
-    callTool = async (name, args) =>
-      (await handler(
-        {
-          jsonrpc: "2.0",
-          id: nextId++,
-          method: "tools/call",
-          params: { name, arguments: args },
-        },
-        { signal: new AbortController().signal }
-      )) as ToolCallResult;
+    const peer = connectPeer(ctx.server);
+    callTool = (name, args) => peer.callTool(name, args);
   });
 
   afterEach(async () => {

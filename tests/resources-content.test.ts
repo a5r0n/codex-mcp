@@ -35,6 +35,7 @@ const { createServer } = await import("../src/mcp/index.js");
 const { Methods } = await import("../src/app-server/wire/index.js");
 
 import type { SessionDefaults } from "../src/utils/session-defaults.js";
+import { connectPeer } from "./helpers/mcp-peer.js";
 
 const { registerResources, RESOURCE_URIS } = await import("../src/resources/index.js");
 const { SessionManager } = await import("../src/session/manager/session-manager.js");
@@ -264,36 +265,25 @@ type OpenedServer = {
 /** Everything a real MCP client can read off a server built with `options`. */
 async function openServer(options: Parameters<typeof createServer>[1]): Promise<OpenedServer> {
   const created = createServer(process.cwd(), options);
-  const handlers = (
-    created.server as unknown as {
-      server: {
-        _requestHandlers: Map<
-          string,
-          (req: unknown, extra: unknown) => Promise<Record<string, never>>
-        >;
-      };
-    }
-  ).server._requestHandlers;
+  const peer = connectPeer(created.server);
 
-  const call = async <T>(method: string, params: Record<string, unknown>): Promise<T> => {
-    const handler = present(handlers.get(method), `the ${method} request handler`);
-    return (await handler({ jsonrpc: "2.0", id: 1, method, params }, {})) as unknown as T;
-  };
-
-  const resourceList = await call<{ resources: Array<Record<string, unknown>> }>(
+  const resourceList = await peer.request<{ resources: Array<Record<string, unknown>> }>(
     "resources/list",
     {}
   );
 
   const docs = new Map<string, string>();
   for (const resource of resourceList.resources) {
-    const read = await call<{ contents: Array<{ uri: string; text: string }> }>("resources/read", {
-      uri: resource.uri,
-    });
+    const read = await peer.request<{ contents: Array<{ uri: string; text: string }> }>(
+      "resources/read",
+      {
+        uri: resource.uri,
+      }
+    );
     docs.set(String(resource.uri), read.contents[0].text);
   }
 
-  const toolList = await call<{ tools: Array<Record<string, unknown>> }>("tools/list", {});
+  const toolList = await peer.request<{ tools: Array<Record<string, unknown>> }>("tools/list", {});
   return {
     server: created.server,
     docs,
